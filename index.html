@@ -89,7 +89,7 @@ button { font: inherit; color: inherit; }
 @keyframes slamdark { 0% { opacity: 1; } 100% { opacity: 0; } }
 
 /* ---------- Inside: balloons in the clouds ---------- */
-.inner { position: absolute; left: 304px; top: 89px; width: 416px; height: 1308px; overflow: hidden; perspective: 1100px; opacity: 0; visibility: hidden; transition: opacity 1s 0.3s, visibility 0s 1.3s; }
+.inner { position: absolute; left: 304px; top: 89px; width: 416px; height: 1308px; overflow: hidden; opacity: 0; isolation: isolate; visibility: hidden; transition: opacity 1s 0.3s, visibility 0s 1.3s; }
 .opened .inner { opacity: 1; visibility: visible; transition: opacity 1.4s 0.3s; }
 .inner .wisp { position: absolute; left: -20%; width: 140%; height: 100%; top: 0; background: url("assets/clouds.jpg") center / cover no-repeat; pointer-events: none; }
 .inner .w1 { mix-blend-mode: screen; opacity: 0.35; filter: blur(3px) hue-rotate(-20deg); animation: wisp1 26s ease-in-out infinite alternate; }
@@ -98,7 +98,7 @@ button { font: inherit; color: inherit; }
 @keyframes wisp1 { to { transform: translate(6%, -4%) scale(1.06); } }
 @keyframes wisp2 { to { transform: scaleX(-1) translate(5%, -2%); } }
 @keyframes sheen { to { background-position: 100% 100%; } }
-.bal { position: absolute; left: 0; top: 0; border: 0; padding: 0; background: none; cursor: pointer; z-index: 2; will-change: transform; transform-origin: 50% 45%; transform-style: preserve-3d; }
+.bal { position: absolute; left: 0; top: 0; border: 0; padding: 0; background: none; cursor: pointer; z-index: 2; will-change: transform; transform-origin: 50% 45%; }
 .bal .layer { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
 .bal canvas.gl3d { position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; pointer-events: none; opacity: var(--o, 1);
   filter: var(--f, none) drop-shadow(0 var(--sh, 18px) calc(var(--sh, 18px) * 1.2) rgba(40,10,90,0.3)); transition: transform 0.6s cubic-bezier(.3,1.2,.5,1); }
@@ -381,6 +381,10 @@ div.e-media { cursor: default; }
 .dialup .dial { transform: scale(var(--dz, 3)); box-shadow: inset 0 0 3px rgba(0,0,0,0.9), 0 0 0 1.4px #8d8d94, 0 0 0 2.4px #2a2a2e, 0 6px 14px rgba(0,0,0,0.6); border-radius: 3px; }
 .flyer.home { transition: left 2.1s cubic-bezier(.45,.05,.3,1), top 2.1s cubic-bezier(.45,.05,.3,1), width 2.1s cubic-bezier(.45,.05,.3,1), opacity 0.45s ease; }
 .dialup .dial { z-index: 20; }
+
+/* once a balloon has arrived it floats in front of every cloud so it is always easy to see and click */
+.bal.settled { z-index: 30 !important; }
+.bal.settled .tag { opacity: 1; }
 </style>
 </head>
 <body>
@@ -470,11 +474,11 @@ div.e-media { cursor: default; }
     // Closed: the whole locker 12, from the number plate to the feet, always in frame.
     var s0 = Math.min(W / 540, H / 1340);
     // Inside: the whole cloud opening plus the open door and its stickers, always in frame.
-    var si = Math.min(H / 1400, W / 660), half = W / (2 * si), cx = Math.min(607, Math.max(512, 935 - half));
+    var si = Math.min(H / 1020, W / 680), half = W / (2 * si), cx = Math.min(607, Math.max(512, 935 - half));
     if (state === "closed") cam(512, 760, s0, instant);
     else if (state === "zoom") cam(507, 668, Math.min(W / 475, H / 593), instant);
     else if (state === "opening") cam(512, 760, s0, instant);
-    else if (state === "inside" || state === "into") cam(cx, 745, si, instant);
+    else if (state === "inside" || state === "into") cam(cx, 720, si, instant);
 
     stage.style.setProperty("--dz", Math.min(4.2, Math.max(2.2, 120 / (44 * s0))).toFixed(2));
   }
@@ -641,9 +645,9 @@ div.e-media { cursor: default; }
       b._hold += (hover - b._hold) * 0.04;
       var tt = reduce ? 0 : t;
       // a slow, buoyant drift that is always on: during the climb and after landing
-      var drift = 0.35 + 0.65 * settle;
-      var ox = (11 * Math.cos(tt * 0.26 + sd * 3) + 4 * Math.sin(tt * 0.57 + sd)) * drift * b._hold;
-      var oy = (8 * Math.sin(tt * 0.26 + sd * 3) + 9 * Math.sin(tt * 0.43 + sd * 2)) * drift * b._hold;
+      var drift = 0.5 + 0.5 * settle;
+      var ox = (15 * Math.cos(tt * 0.3 + sd * 3) + 5 * Math.sin(tt * 0.61 + sd)) * drift * b._hold;
+      var oy = (12 * Math.sin(tt * 0.3 + sd * 3) + 13 * Math.sin(tt * 0.47 + sd * 2)) * drift * b._hold;
       // depth: rises from inside the cloud bank, coming gently toward the viewer
       var fwd = easeOut(Math.max(0, raw) / 0.7);
       var z = -520 * (1 - fwd) + 26 * (s.depth - 1) * 10;
@@ -653,11 +657,14 @@ div.e-media { cursor: default; }
       var rotX = 7 * (1 - fwd) + 3 * Math.sin(tt * 0.31 + sd * 2);
       var rotZ = Math.max(-6, Math.min(6, -vx * 1.4)) * (1 - settle) + 1.8 * Math.sin(tt * 0.6 + sd * 3);
       var x = pos[0] + ox - b._w / 2, y = pos[1] + oy - b._h / 2;
+      // Depth is drawn as scale, not as CSS 3D, so every browser (Safari included) keeps the balloons in front of the clouds.
+      var k = 1100 / (1100 - z);
+      var move = "translate(" + x.toFixed(2) + "px," + y.toFixed(2) + "px) scale(" + k.toFixed(4) + ")";
       if (b._3d) {
-        b.style.transform = "translate3d(" + x.toFixed(2) + "px," + y.toFixed(2) + "px," + z.toFixed(1) + "px)";
+        b.style.transform = move;
         window.B3D.pose(b, rotY * 1.6, rotX * 1.4 - 3, rotZ);
       } else {
-        b.style.transform = "translate3d(" + x.toFixed(2) + "px," + y.toFixed(2) + "px," + z.toFixed(1) + "px) rotateX(" + rotX.toFixed(2) + "deg) rotateY(" + rotY.toFixed(2) + "deg) rotateZ(" + rotZ.toFixed(2) + "deg)";
+        b.style.transform = move + " rotate(" + rotZ.toFixed(2) + "deg)";
       }
       b.style.setProperty("--o", raw <= 0 ? 0 : em.toFixed(3));
       b.style.setProperty("--f", em < 1 ? "blur(" + ((1 - em) * 3).toFixed(2) + "px) saturate(" + (0.8 + 0.2 * em).toFixed(2) + ")" : "none");
