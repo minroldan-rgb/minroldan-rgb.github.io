@@ -385,6 +385,27 @@ div.e-media { cursor: default; }
 /* once a balloon has arrived it floats in front of every cloud so it is always easy to see and click */
 .bal.settled { z-index: 30 !important; }
 .bal.settled .tag { opacity: 1; }
+
+.bal .spr { position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; pointer-events: none; background-repeat: no-repeat; background-size: 600% 300%; background-position: 0 0;
+  opacity: var(--o, 1); filter: drop-shadow(0 16px 18px rgba(40,10,90,0.32)); }
+.bal:hover .spr, .bal:focus-visible .spr { filter: drop-shadow(0 22px 24px rgba(40,10,90,0.36)) drop-shadow(0 0 16px rgba(255,255,255,0.65)); }
+.bal.has3d img.face { visibility: hidden; }
+
+/* ===== Front: widescreen locker row ===== */
+.front { position: fixed; inset: 0; z-index: 5; overflow: hidden; background: #071233; transition: opacity 1.1s ease-in-out, visibility 0s 0s; }
+.front .fback { position: absolute; inset: -60px; background: url("assets/locker-front.webp") center / cover no-repeat; filter: blur(34px) brightness(0.5); }
+.fstage { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; transform-origin: 0 0; transition: transform 1.2s cubic-bezier(.6,.03,.2,1); }
+.fstage .fimg { position: absolute; inset: 0; width: 1672px; height: 941px; display: block; user-select: none; -webkit-user-drag: none; }
+.fseal { position: absolute; left: 920px; top: 365px; width: 112px; height: 112px; pointer-events: none; }
+.fstage .lockhit { left: 618px; top: 408px; width: 100px; height: 236px; }
+.fstage .dial { left: 641px; top: 556px; transform: none; }
+.front::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 85% at 50% 50%, transparent 60%, rgba(3,5,18,0.45)); }
+.entered .front { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 1.1s ease-in-out 0.15s, visibility 0s 1.3s; }
+.entered .front .fstage { transition: transform 1.3s cubic-bezier(.55,0,.35,1); }
+.front.slam .fstage { animation: slam 0.34s cubic-bezier(.2,.9,.3,1); }
+.outside { opacity: 0; }
+.entered .outside { opacity: 1; transition: opacity 1s ease-in-out 0.25s; }
+.unlocked .dial { box-shadow: inset 0 0 3px rgba(0,0,0,0.9), 0 0 10px 2px rgba(255,220,140,0.9); }
 </style>
 </head>
 <body>
@@ -431,8 +452,21 @@ div.e-media { cursor: default; }
     <div class="over airmail"><div class="big">MNL<i>⇄</i>PVG</div><div class="small">Manila · Shanghai · Manila</div></div>
     <div class="over postit"><b>combo hint</b>it says hello… on a calculator, upside down<span class="tap">tap the lock ↖</span></div>
 
+  </div>
+</div>
+
+<!-- ================= FRONT: the widescreen locker row ================= -->
+<div class="front" id="front">
+  <div class="fback" aria-hidden="true"></div>
+  <div class="fstage" id="fstage">
+    <img class="fimg" src="assets/locker-front.webp" alt="Three blue school lockers. The middle one, number 12, has a name plate reading Min Roldan, Creative Director, an award show juror seal, a Manila to Shanghai airmail sticker, a sticky note with a combo hint and a combination padlock.">
+    <svg class="fseal" viewBox="0 0 112 112" aria-hidden="true">
+      <defs><path id="fring" d="M56 56 m-38.5 0 a38.5 38.5 0 1 1 77 0 a38.5 38.5 0 1 1 -77 0"/></defs>
+      <circle cx="56" cy="56" r="39.5" fill="none" stroke="#10285a" stroke-width="13"/>
+      <text font-family="Archivo, Arial Narrow, sans-serif" font-weight="700" font-size="9.6" letter-spacing="1.5" fill="#DDA63A"><textPath href="#fring" startOffset="1">AWARD SHOW · JUROR · AWARD SHOW · JUROR ·</textPath></text>
+    </svg>
     <button class="lockhit" id="lockhit" type="button" aria-label="Combination lock. Open it to zoom in."></button>
-    <div class="dial over" id="dial" role="group" aria-label="Five-digit combination" style="pointer-events:auto"></div>
+    <div class="dial" id="dial" role="group" aria-label="Five-digit combination" style="pointer-events:auto"></div>
   </div>
 </div>
 
@@ -456,7 +490,7 @@ div.e-media { cursor: default; }
 
 <script>
 (function () {
-  var stage = document.getElementById("stage"), outside = document.getElementById("outside");
+  var stage = document.getElementById("stage"), outside = document.getElementById("outside"), front = document.getElementById("front"), fstage = document.getElementById("fstage");
   var say = document.getElementById("say"), helpBtn = document.getElementById("help"), backBtn = document.getElementById("backBtn");
   var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   var CODE = "43770", state = "closed";
@@ -471,13 +505,17 @@ div.e-media { cursor: default; }
   }
   function view(instant) {
     var W = innerWidth, H = innerHeight;
-    // Closed: the whole locker 12, from the number plate to the feet, always in frame.
     var s0 = Math.min(W / 540, H / 1340);
-    // Inside: the whole cloud opening plus the open door and its stickers, always in frame.
     var si = Math.min(H / 1020, W / 680), half = W / (2 * si), cx = Math.min(607, Math.max(512, 935 - half));
-    if (state === "closed") cam(512, 760, s0, instant);
-    else if (state === "zoom") cam(507, 668, Math.min(W / 475, H / 593), instant);
-    else if (state === "opening") cam(512, 760, s0, instant);
+    // Front: the widescreen row fills the screen; on narrow screens locker 12 stays whole.
+    var fs = Math.min(Math.max(W / 1672, H / 941), W / 480), fx = 836, fy = 470;
+    if (state === "zoom") { fs = Math.min(W / 500, H / 590); fx = 830; fy = 532; }
+    if (state === "closed" || state === "zoom") {
+      fstage.style.transition = instant ? "none" : "";
+      fstage.style.transform = "translate(" + (W / 2 - fx * fs) + "px," + (H / 2 - fy * fs) + "px) scale(" + fs + ")";
+      if (instant) { void fstage.offsetWidth; fstage.style.transition = ""; }
+    }
+    if (state === "closed" || state === "zoom") cam(cx, 720, si, true);
     else if (state === "inside" || state === "into") cam(cx, 720, si, instant);
 
     stage.style.setProperty("--dz", Math.min(4.2, Math.max(2.2, 120 / (44 * s0))).toFixed(2));
@@ -528,7 +566,7 @@ div.e-media { cursor: default; }
   }
   function zoomOut() { if (state !== "zoom") return; state = "closed"; view(); }
   document.getElementById("lockhit").addEventListener("click", function (e) { e.stopPropagation(); zoomIn(); });
-  outside.addEventListener("click", function (e) {
+  front.addEventListener("click", function (e) {
     if (state === "closed") return zoomIn();
     if (state === "zoom" && !e.target.closest(".dial, .lockhit")) zoomOut();
   });
@@ -544,26 +582,25 @@ div.e-media { cursor: default; }
 
   // ---------- Open: photo changes, camera flies into the clouds ----------
   function unlock() {
-    if (state === "opening" || state === "into" || state === "sky") return;
+    if (state === "inside") return;
     helpBtn.hidden = true; clearTimeout(helpTimer);
-    stage.classList.add("unlocked");
+    front.classList.add("unlocked");
     say.textContent = "Click. 43770 says hello.";
     setTimeout(function () {
-      state = "inside"; view();
+      state = "inside"; view(true);
+      outside.classList.add("opened");
+      document.body.classList.add("entered");
+      var W = innerWidth, H = innerHeight, fs = Math.min(W / 300, H / 420);
+      fstage.style.transform = "translate(" + (W / 2 - 838 * fs) + "px," + (H / 2 - 470 * fs) + "px) scale(" + fs + ")";
       var bloom = document.getElementById("bloom");
       if (!reduce) { bloom.classList.remove("go"); void bloom.offsetWidth; bloom.classList.add("go"); }
       setTimeout(function () {
-        outside.classList.add("opened");
-        setTimeout(function () {
-          setTimeout(function () {
-            outside.classList.add("inside");
-            startBalloons();
-            backBtn.hidden = false;
-            say.textContent = "You're inside. Each balloon carries a chapter. Click one.";
-          }, reduce ? 50 : 300);
-        }, reduce ? 50 : 900);
-      }, reduce ? 50 : 1400);
-    }, reduce ? 50 : 550);
+        outside.classList.add("inside");
+        startBalloons();
+        backBtn.hidden = false;
+        say.textContent = "You're inside. Each balloon carries a chapter. Click one.";
+      }, reduce ? 50 : 900);
+    }, reduce ? 50 : 600);
   }
   backBtn.addEventListener("click", function () {
     // Slam: everything inside vanishes at once, the door snaps shut with a jolt, the lock is back.
@@ -572,14 +609,15 @@ div.e-media { cursor: default; }
     backBtn.hidden = true;
     outside.classList.add("fastclose");
     outside.classList.remove("inside", "opened");
-    stage.classList.remove("unlocked");
+    front.classList.remove("unlocked");
     dialTo("00000"); moves = 0;
-    if (!reduce) { outside.classList.remove("slam"); void outside.offsetWidth; outside.classList.add("slam"); }
+    state = "closed"; view(true);
+    document.body.classList.remove("entered");
+    if (!reduce) { front.classList.remove("slam"); void front.offsetWidth; front.classList.add("slam"); }
     say.textContent = "Locked again. You know the code now.";
     setTimeout(function () {
-      outside.classList.remove("fastclose", "slam");
+      outside.classList.remove("fastclose"); front.classList.remove("slam");
       bals.forEach(function (b) { b.style.transform = "translate(-9999px,0)"; b.classList.remove("settled"); });
-      state = "closed"; view();
     }, reduce ? 0 : 380);
   });
 
@@ -598,12 +636,13 @@ div.e-media { cursor: default; }
     lab:    { w: 190, depth: 1.06, at: 8.2, dur: 8.5, turn: 20,  pts: [[250, 1420], [300, 1260], [320, 1080], [250, 960], [296, 1010]] }
   };
   var inner3d = document.getElementById("inner");
+  // Each balloon is its own 3D model, pre-rendered at 17 angles (−32° to +32°) into one image,
+  // so the turning 3D balloons show in every browser without live WebGL.
+  var SPR = { pirate: "assets/spr-pirate.webp", lion: "assets/spr-lion.webp", cam: "assets/spr-cam.webp", talks: "assets/spr-talks.webp", sub: "assets/spr-sub.webp" };
   bals.forEach(function (b) {
-    var face = b.querySelector("img"); face.classList.add("face"); face.style.position = "relative"; face.style.transform = "translateZ(0)";
-    for (var L = 1; L <= 5; L++) {
-      var c = face.cloneNode(); c.className = "layer"; c.style.position = "absolute"; c.style.setProperty("--lz", (-L * 2.4) + "px"); c.style.transform = "translateZ(" + (-L * 2.4) + "px)";
-      b.insertBefore(c, face);
-    }
+    var face = b.querySelector("img"); face.classList.add("face");
+    var sp = document.createElement("div"); sp.className = "spr"; sp.style.backgroundImage = "url(" + SPR[b.dataset.img] + ")";
+    b.insertBefore(sp, face); b._spr = sp; b._fr = -1; b.classList.add("has3d");
   });
   bals.forEach(function (b, i) {
     var m = META[b.dataset.img], s = spec[b.dataset.k];
@@ -620,10 +659,7 @@ div.e-media { cursor: default; }
     var P = function (j) { return pts[Math.max(0, Math.min(n, j))]; };
     return [cr(P(i - 1)[0], P(i)[0], P(i + 1)[0], P(i + 2)[0], u), cr(P(i - 1)[1], P(i)[1], P(i + 1)[1], P(i + 2)[1], u)];
   }
-  function go3d() { if (window.B3D) window.B3D.attachAll(bals); }
-  window.addEventListener("b3d-ready", go3d);
   function startBalloons() {
-    go3d();
     if (running) return; running = true; t0 = performance.now();
     bals.forEach(function (b) { b.classList.remove("settled"); });
     inner3d.classList.remove("portal", "calm"); void inner3d.offsetWidth; inner3d.classList.add("portal");
@@ -660,12 +696,10 @@ div.e-media { cursor: default; }
       // Depth is drawn as scale, not as CSS 3D, so every browser (Safari included) keeps the balloons in front of the clouds.
       var k = 1100 / (1100 - z);
       var move = "translate(" + x.toFixed(2) + "px," + y.toFixed(2) + "px) scale(" + k.toFixed(4) + ")";
-      if (b._3d) {
-        b.style.transform = move;
-        window.B3D.pose(b, rotY * 1.6, rotX * 1.4 - 3, rotZ);
-      } else {
-        b.style.transform = move + " rotate(" + rotZ.toFixed(2) + "deg)";
-      }
+      b.style.transform = move;
+      var yaw = Math.max(-32, Math.min(32, rotY * 1.6)), fr = Math.round((yaw + 32) / 4);
+      if (fr !== b._fr) { b._fr = fr; b._spr.style.backgroundPosition = ((fr % 6) * 20) + "% " + (Math.floor(fr / 6) * 50) + "%"; }
+      b._spr.style.transform = "rotate(" + rotZ.toFixed(2) + "deg)";
       b.style.setProperty("--o", raw <= 0 ? 0 : em.toFixed(3));
       b.style.setProperty("--f", em < 1 ? "blur(" + ((1 - em) * 3).toFixed(2) + "px) saturate(" + (0.8 + 0.2 * em).toFixed(2) + ")" : "none");
       b.style.setProperty("--sh", (10 + 12 * fwd).toFixed(0) + "px");
@@ -949,103 +983,7 @@ div.e-media { cursor: default; }
   view(true);
 })();
 </script>
-<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
-<script type="module">
-import * as THREE from 'three';
 
-// Each balloon image becomes an inflated 3D shape: its outline is "blown up" into a soft volume,
-// the artwork is wrapped on the front, and it is lit like the clouds around it.
-const PAD = 1.5;          // the canvas is larger than the balloon so 3D turns never clip
-const DEPTH = 0.2;        // how puffy the inflation is, relative to height
-
-function heightGrid(img, ar) {
-  const gw = 110, gh = Math.max(40, Math.round(gw / ar));
-  const c = document.createElement('canvas'); c.width = gw; c.height = gh;
-  const g = c.getContext('2d'); g.drawImage(img, 0, 0, gw, gh);
-  const a = g.getImageData(0, 0, gw, gh).data;
-  const INF = 1e9, d = new Float32Array(gw * gh);
-  for (let i = 0; i < gw * gh; i++) d[i] = a[i * 4 + 3] > 110 ? INF : 0;
-  // two-pass chamfer distance to the outside of the silhouette
-  const at = (x, y) => (x < 0 || y < 0 || x >= gw || y >= gh) ? 0 : d[y * gw + x];
-  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
-    const i = y * gw + x; if (!d[i]) continue;
-    d[i] = Math.min(d[i], at(x - 1, y) + 1, at(x, y - 1) + 1, at(x - 1, y - 1) + 1.414, at(x + 1, y - 1) + 1.414);
-  }
-  for (let y = gh - 1; y >= 0; y--) for (let x = gw - 1; x >= 0; x--) {
-    const i = y * gw + x; if (!d[i]) continue;
-    d[i] = Math.min(d[i], at(x + 1, y) + 1, at(x, y + 1) + 1, at(x + 1, y + 1) + 1.414, at(x - 1, y + 1) + 1.414);
-  }
-  let max = 0; for (let i = 0; i < d.length; i++) if (d[i] > max) max = d[i];
-  const R = max * 0.75, h = new Float32Array(gw * gh);
-  for (let i = 0; i < d.length; i++) { const t = Math.min(1, d[i] / R); h[i] = Math.sqrt(1 - (1 - t) * (1 - t)); }
-  // soften once so the fabric reads smooth
-  const s = new Float32Array(gw * gh);
-  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
-    let sum = 0, n = 0;
-    for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) { const X = x + xx, Y = y + yy; if (X >= 0 && Y >= 0 && X < gw && Y < gh) { sum += h[Y * gw + X]; n++; } }
-    s[y * gw + x] = h[y * gw + x] ? sum / n : 0;
-  }
-  return { gw, gh, h: s };
-}
-function sample(G, u, v) {
-  const x = u * (G.gw - 1), y = (1 - v) * (G.gh - 1), x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(G.gw - 1, x0 + 1), y1 = Math.min(G.gh - 1, y0 + 1), fx = x - x0, fy = y - y0;
-  const H = (X, Y) => G.h[Y * G.gw + X];
-  return H(x0, y0) * (1 - fx) * (1 - fy) + H(x1, y0) * fx * (1 - fy) + H(x0, y1) * (1 - fx) * fy + H(x1, y1) * fx * fy;
-}
-
-function attach(b) {
-  const img = b.querySelector('img.face');
-  const ar = b._w / b._h;
-  const G = heightGrid(img, ar);
-  const canvas = document.createElement('canvas');
-  canvas.className = 'gl3d';
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.setSize(Math.round(b._w * PAD), Math.round(b._h * PAD), false);
-  const scene = new THREE.Scene();
-  const fov = 28, viewH = PAD;
-  const camera = new THREE.PerspectiveCamera(fov, ar, 0.1, 50);
-  camera.position.z = (viewH / 2) / Math.tan(THREE.MathUtils.degToRad(fov / 2));
-
-  const tc = document.createElement('canvas'); tc.width = img.naturalWidth; tc.height = img.naturalHeight; tc.getContext('2d').drawImage(img, 0, 0);
-  const tex = new THREE.CanvasTexture(tc); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const sx = 120, sy = Math.max(60, Math.round(120 / ar));
-  function half(sign) {
-    const geo = new THREE.PlaneGeometry(ar, 1, sx, sy);
-    const pos = geo.attributes.position, uv = geo.attributes.uv;
-    for (let i = 0; i < pos.count; i++) pos.setZ(i, sign * sample(G, uv.getX(i), uv.getY(i)) * DEPTH);
-    geo.computeVertexNormals();
-    return geo;
-  }
-  const mat = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.45, roughness: 0.62, metalness: 0.02, side: THREE.FrontSide });
-  const front = new THREE.Mesh(half(1), mat);
-  const backGeo = half(1); const back = new THREE.Mesh(backGeo, new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.45, roughness: 0.7, color: 0xeee6f6 }));
-  back.rotation.y = Math.PI; back.scale.x = -1; back.material.side = THREE.BackSide;
-  const group = new THREE.Group(); group.add(front, back); scene.add(group);
-
-  scene.add(new THREE.AmbientLight(0xffffff, 0.72));
-  const key = new THREE.DirectionalLight(0xfff1f8, 1.55); key.position.set(-1.2, 1.4, 2.2); scene.add(key);
-  const fill = new THREE.DirectionalLight(0xbfe6ff, 1.05); fill.position.set(1.6, -0.2, 1.2); scene.add(fill);
-  const rim = new THREE.DirectionalLight(0xffc4ef, 0.9); rim.position.set(0.4, 0.8, -2); scene.add(rim);
-
-  b.appendChild(canvas);
-  b.classList.add('has3d');
-  b._3d = { renderer, scene, camera, group };
-}
-
-window.B3D = {
-  ready: true,
-  attachAll(bals) { bals.forEach(b => { try { if (!b._3d) attach(b); } catch (e) { console.warn('3D balloon fallback', e); } }); },
-  pose(b, yaw, pitch, roll) {
-    const o = b._3d; if (!o) return;
-    o.group.rotation.set(THREE.MathUtils.degToRad(pitch), THREE.MathUtils.degToRad(yaw), THREE.MathUtils.degToRad(roll));
-    o.renderer.render(o.scene, o.camera);
-  }
-};
-window.dispatchEvent(new Event('b3d-ready'));
-
-</script>
 <script>
 (function () {
   function fit() {
